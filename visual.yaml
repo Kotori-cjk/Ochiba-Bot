@@ -1,0 +1,29 @@
+enabled: true
+diff_root: assets/diffs
+rules_path: visual_rules.json
+costume_mode: fixed
+selected_costume: 制服
+split_punctuation: 。！？!?、，,；;…
+segments:
+  min_chars: 14
+  max_chars: 80
+  max_units: 3
+  merge_short_segments: false
+selection:
+  enable_smoothing: false
+  min_hold_segments: 1
+  max_changes: 99
+character:
+  default_expression_id: '000'
+  default_hand_pose: normal
+  height_vh: 88
+  right_percent: 16
+  bottom_percent: 0
+dialog:
+  speaker: 橘落叶
+  filter_tint: '#F48B96'
+  filter_opacity: 0.14
+  background: '#FFF7F6'
+  opacity: 0.80
+  text_color: '#3D1E26'
+  accent_color: '#E05A6B'

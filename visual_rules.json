@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "description": "橘落叶桌面伴侣立绘差分规则：支持制服 / 振袖切换与默认待机立绘。",
+  "base_path": ".",
+  "filename_pattern": "ochiba_face001_{id}.png",
+  "output_path_template": "./{hand_pose.folder}/ochiba_face001_{id}.png",
+  "hand_poses": {
+    "normal": {
+      "folder": "普通动作",
+      "display_name": "普通动作",
+      "description": "自然站姿立绘。",
+      "keywords": [],
+      "best_for": [],
+      "avoid_for": []
+    }
+  },
+  "selection_policy": {
+    "default_expression_id": "000",
+    "default_hand_pose": "normal"
+  },
+  "expressions": [
+    {
+      "id": "000",
+      "file_name": "face001_000.png",
+      "main_description": "温柔平静的默认站姿",
+      "keywords": ["通常", "平静", "温柔", "认真", "对话"],
+      "use_when": ["日常对话", "安静倾听", "温和回应"],
+      "emotion_group": "neutral",
+      "emotion_subtype": "attentive",
+      "intensity": 1,
+      "mouth_state": "closed",
+      "eye_state": "open",
+      "recommended_hand_pose": "normal",
+      "compatible_hand_poses": ["normal"],
+      "hand_pose_notes": {
+        "normal": "橘落叶默认立绘姿态。"
+      },
+      "avoid_hand_poses": []
+    }
+  ],
+  "quick_rules": {},
+  "output_examples": []
+}
