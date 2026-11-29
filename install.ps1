@@ -47,6 +47,9 @@ function Test-Command([string]$Name) {
     return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
 }
 
+# The pinned Spica runtime cannot validate .env metadata on Windows with Python 3.13+.
+$PythonCheck = "import struct, sys; raise SystemExit(0 if (3, 10) <= sys.version_info[:2] < (3, 13) and struct.calcsize('P') == 8 else 1)"
+
 function Resolve-HostPython {
     if ($env:OCHIBA_PYTHON_DIR) {
         $cand = Join-Path $env:OCHIBA_PYTHON_DIR "python.exe"
@@ -59,7 +62,7 @@ function Resolve-HostPython {
     $ErrorActionPreference = "Continue"
     try {
         if (Test-Command "py") {
-            $null = & py -3.11 -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 11) else 1)" 2>$null
+            $null = & py -3.11 -c $PythonCheck 2>$null
             if ($LASTEXITCODE -eq 0) {
                 return @("py", "-3.11")
             }
@@ -67,8 +70,8 @@ function Resolve-HostPython {
 
         foreach ($cmd in @("python", "python3")) {
             if (Test-Command $cmd) {
-                $arch = & $cmd -c "import struct, sys; print(struct.calcsize('P') * 8 if sys.version_info[:2] >= (3, 10) else 0)" 2>$null
-                if ($LASTEXITCODE -eq 0 -and ($arch -join "").Trim() -eq "64") {
+                $null = & $cmd -c $PythonCheck 2>$null
+                if ($LASTEXITCODE -eq 0) {
                     return @($cmd)
                 }
             }
@@ -77,7 +80,7 @@ function Resolve-HostPython {
         $ErrorActionPreference = $prevPref
     }
 
-    Fail-Install "未找到可用的 64 位 Python (>=3.10，推荐 Python 3.11)。请先安装 Python 3.11 (https://www.python.org/downloads/windows/) 并勾选 Add Python to PATH，然后重新运行 setup.bat。"
+    Fail-Install "未找到兼容的 64 位 Python (3.10–3.12，推荐 Python 3.11)。请先安装 Python 3.11 (https://www.python.org/downloads/windows/) 并勾选 Add Python to PATH，然后重新运行 setup.bat。"
 }
 
 function Invoke-Py([string[]]$Prefix, [string[]]$PyArgs) {
@@ -143,6 +146,11 @@ if ($env:OCHIBA_PYTHON_DIR -and (Test-Path (Join-Path $env:OCHIBA_PYTHON_DIR "py
         Invoke-Py $HostPython @("-m", "venv", $VenvDir)
     }
     $TargetPython = $VenvPython
+}
+
+& $TargetPython -c $PythonCheck
+if ($LASTEXITCODE -ne 0) {
+    Fail-Install "现有 Python 环境不兼容，请改用 64 位 Python 3.11。若使用项目 .venv，请先备份该目录，再重新运行 setup.bat。"
 }
 
 & $TargetPython -m pip install --upgrade pip
@@ -246,7 +254,10 @@ if ($ShouldInstallVoice) {
         $VoiceRefDir = Join-Path $ResolvedTts "voices\tachibana_ochiba"
         New-Item -ItemType Directory -Path $VoiceRefDir -Force | Out-Null
         $RefTsv = Join-Path $VoiceRefDir "references.tsv"
-        if (-not (Test-Path $RefTsv)) {
+        $BundledRefTsv = Join-Path $RepoRoot "voices\tachibana_ochiba\references.tsv"
+        if (-not (Test-Path $RefTsv) -and (Test-Path $BundledRefTsv -PathType Leaf)) {
+            Write-Host "将使用仓库中的参考音频清单: $BundledRefTsv"
+        } elseif (-not (Test-Path $RefTsv)) {
             [System.IO.File]::WriteAllText($RefTsv, "wav`n", $Utf8NoBom)
             Write-Host "已创建参考音频清单模板: $RefTsv" -ForegroundColor Yellow
             Write-Host "请将已获授权的参考 WAV 放到 $VoiceRefDir 并在 references.tsv 的 wav 列下逐行填写相对路径。" -ForegroundColor Yellow

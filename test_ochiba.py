@@ -79,6 +79,25 @@ class PromptTest(unittest.TestCase):
             wav.write_bytes(b"RIFF")
             self.assertEqual(IrodoriVoice.missing_files(tts), [])
 
+    def test_irodori_uses_bundled_references_unless_external_manifest_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundled = root / "bundle" / "references.tsv"
+            bundled.parent.mkdir()
+            bundled.write_text("wav\nsample.wav\n", encoding="utf-8")
+            (bundled.parent / "sample.wav").touch()
+            tts = root / "tts"
+            with patch("voice.BUNDLED_REFERENCE_LIST", bundled):
+                self.assertEqual(IrodoriVoice.load_references(tts), [bundled.parent / "sample.wav"])
+                self.assertEqual(len(IrodoriVoice.missing_files(tts)), 3)
+
+                external = tts / "voices" / "tachibana_ochiba" / "references.tsv"
+                external.parent.mkdir(parents=True)
+                external.write_text("wav\nsample.wav\n", encoding="utf-16")
+                with self.assertLogs("voice", level="WARNING"):
+                    missing = IrodoriVoice.missing_files(tts)
+                self.assertIn(external, missing)
+
     def test_role_card_and_recent_context_reach_the_chat_model(self):
         prompts = []
         answer = json.dumps({"answer": "おはよう。", "emotion": "happy", "emotion_reason": "挨拶"})

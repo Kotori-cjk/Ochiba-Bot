@@ -79,9 +79,16 @@ class OchibaOverlayTests(unittest.TestCase):
             panel = window.settings_panel
             self.assertIsNotNone(panel)
             self.assertTrue(panel.isVisible())
-            buttons = list(panel._sections.keys())
-            self.assertTrue(buttons[0].isHidden())
-            self.assertFalse(panel._sections[buttons[0]].isVisible())
+            sections = getattr(panel, "_sections", {})
+            if sections:
+                runtime_button = next(iter(sections))
+                self.assertTrue(runtime_button.isHidden())
+                self.assertFalse(sections[runtime_button].isVisible())
+            self.assertFalse(window.transcript.isVisible())
+            window.history_button.click()
+            self.assertTrue(window.transcript.isVisible())
+            window.history_button.click()
+            self.assertFalse(window.transcript.isVisible())
             self.assertEqual(
                 [panel.costume_box.itemText(i) for i in range(panel.costume_box.count())],
                 ["制服", "振袖"],
@@ -136,12 +143,11 @@ class OchibaOverlayTests(unittest.TestCase):
             while ("done" not in events or window.chat_stream_controller.is_busy()) and monotonic() < deadline:
                 QTest.qWait(20)
 
-            self.assertIn("ただいま", window.dialogue.transcript.toPlainText())
-            self.assertIn("おかえりなさい。", window.dialogue.transcript.toPlainText())
+            self.assertEqual(window.transcript.toPlainText().splitlines(), ["你：ただいま", "橘落叶：おかえりなさい。"])
             self.assertFalse(window.chat_stream_controller.is_busy())
             self.assertTrue(window.input_panel.stop_button.isHidden())
             window._show_warmup_status("準備できたわ。")
-            self.assertIn("おかえりなさい。", window.dialogue.preview.text())
+            self.assertIn("おかえりなさい。", window.reply_preview.text())
             self.assertEqual(len(captured_prompts), 1)
             prompt = captured_prompts[0]
             self.assertTrue(prompt.startswith("[REPLY_FORMAT]\n\n"))
@@ -213,8 +219,8 @@ class OchibaOverlayTests(unittest.TestCase):
                     while controller.is_busy() and monotonic() < deadline:
                         QTest.qWait(20)
                     self.assertFalse(controller.is_busy())
-                    self.assertIn(answer, window.dialogue.preview.text())
-                    history = window.dialogue.transcript.toPlainText()
+                    self.assertIn(answer, window.reply_preview.text())
+                    history = window.transcript.toPlainText()
                     self.assertIn(answer, history)
                     self.assertNotIn("⟦", history)
                     if language == "中文":

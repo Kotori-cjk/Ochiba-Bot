@@ -8,7 +8,7 @@
 
 ## 一键部署（推荐）
 
-提前安装 **Git for Windows** 与 **64 位 Python 3.11**（安装时勾选 `Add Python to PATH`），然后执行：
+提前安装 **Git for Windows** 与 **64 位 Python 3.10–3.12（推荐 Python 3.11；暂不支持 3.13+，安装时请勾选 `Add Python to PATH`）**，然后执行：
 
 ```powershell
 git clone https://github.com/Kotori-cjk/Ochiba-Bot.git
@@ -22,7 +22,7 @@ cd Ochiba-Bot
 3. 生成 `.env` 并引导配置模型 API（支持 OpenAI、DeepSeek 及兼容接口）；
 4. 可选提示是否继续部署日语语音引擎（或随时执行 `.\setup.bat --with-voice` 补充安装）。
 
-部署完成后，直接双击 **`start_ochiba_ui.bat`** 启动桌面伴侣窗口（首次未配置语音时自动以纯文字模式运行）：
+部署完成后，直接双击 **`start_ochiba_ui.bat`** 启动桌面伴侣窗口（首次未配置语音、或参考音频与模型不可用时自动以纯文字模式启动）：
 
 ```powershell
 .\start_ochiba_ui.bat
@@ -33,9 +33,9 @@ cd Ochiba-Bot
 ## 日常使用与功能说明
 
 - **移动与缩放**：按住人物立绘或对话框任意区域拖拽移动窗口；拖动右下角缩放柄调整窗口大小。
-- **双立绘换装**：点击右上角 `⚙︎ → 外观与缩放 → 服装`，可在 **制服** 与 **振袖** 之间实时切换并自动记住偏好。
-- **中文 / 日文显示切换**：在 `⚙︎ → 对话与声音 → 回复文字` 切换 **中文** 或 **日文**（默认日文；语音始终使用自然日语朗读，更改从下一条回复起生效）。
-- **对话历史与打断**：点击对话框右侧折叠按钮展开完整聊天记录；落叶发言期间点击「停止」可随时打断输出与语音。
+- **双立绘换装**：在右上角 `⚙︎` 的「服装」设置中切换 **制服** 或 **振袖**，程序会自动记住偏好。
+- **中文 / 日文显示切换**：在右上角 `⚙︎` 的「回复文字」设置中切换 **中文** 或 **日文**。默认显示日文，设置从下一条回复起生效，语音始终使用日语。
+- **对话历史与打断**：点击对话框右侧折叠按钮（`…`）展开或收起完整聊天记录；落叶发言期间点击「停止」可随时打断输出与语音。
 - **纯文字模式 / 命令行模式**：
 
 ```powershell
@@ -48,7 +48,7 @@ cd Ochiba-Bot
 
 ## 手动部署与 API 配置
 
-如果你希望手动控制每一步，或已有现成环境：
+如果你希望手动控制每一步，或已有现成环境（需 **64 位 Python 3.10–3.12**，推荐 3.11；因固定版本的 Spica 在 Windows + Python 3.13+ 下无法通过环境配置校验，暂不支持 3.13+）：
 
 ```powershell
 git clone https://github.com/Kotori-cjk/Ochiba-Bot.git
@@ -107,9 +107,10 @@ $env:HF_HUB_CACHE = Join-Path (Get-Location) "models\.hf-cache\hub"
 Pop-Location
 ```
 
-### 准备参考音频清单
+### 参考音频与自定义清单
 
-将**已获配音者明确同意**的日语参考 `.wav` 放入 `..\tts\voices\tachibana_ochiba\`，并在同目录编辑 UTF-8 编码的 `references.tsv`（制表符分隔，包含 `wav` 表头列与参考音频相对路径）：
+- **开箱即用的内置语音素材**：仓库已在 [voices/tachibana_ochiba/](voices/tachibana_ochiba/) 内置 **25 段**橘落叶日语原声 `.wav`（总长约 133 秒，约 12.1 MiB，涵盖 `main` 23 段与 `finale` 2 段），索引表位于 [catalog.tsv](voices/tachibana_ochiba/catalog.tsv)。默认合成清单 [references.tsv](voices/tachibana_ochiba/references.tsv) 已预先选取其中 5 段参考音频；使用 `.\setup.bat --with-voice` 完成模型部署后即可直接启用语音，不再需要手动生成空白清单。
+- **自定义与覆盖（外部清单优先）**：如希望替换为其他**已获配音者明确同意**的日语参考 `.wav`，可在 `..\tts\voices\tachibana_ochiba\`（或 `%OCHIBA_TTS_ROOT%\voices\tachibana_ochiba\`）放置音频并编写 UTF-8 编码、制表符分隔的 `references.tsv`（需包含 `wav` 表头列）：
 
 ```tsv
 wav
@@ -117,7 +118,7 @@ refs/sample_01.wav
 refs/sample_02.wav
 ```
 
-> 仓库仅提供本地推理接口，不包含任何参考音频文件。当参考音频或模型未就绪时，程序会自动以纯文字模式启动，不影响对话与立绘功能。
+> 注意：只要外部 `..\tts\voices\tachibana_ochiba\references.tsv` 存在，就会覆盖仓库内置清单（包括早期安装脚本生成过的空模板）。如从旧版升级后仍处于纯文字模式，请检查并删除该外部空 `references.tsv`；此外，当参考音频、模型缺失或清单文件无法按 UTF-8 / TSV 解析时，程序会记录警告并自动以纯文字模式启动。
 
 启动语音模式或测试语音合成：
 
@@ -133,7 +134,9 @@ refs/sample_02.wav
 
 ## 本地数据与隐私说明
 
-- 所有对话记忆数据库、窗口偏好、生成音频与启动日志均保存在本地 `.local/` 目录（已被 `.gitignore` 忽略）。
+- 所有对话记忆数据库、窗口偏好、生成音频与运行日志均保存在本地 `.local/` 目录（已被 `.gitignore` 忽略）：
+  - 桌面端启动与无控制台 stderr 日志记录在 `.local/overlay.log`，启动异常时还会弹出错误提示框；
+  - 语音子进程日志记录在 `.local/irodori.log`。
 - 对话时，你输入的文本及近期上下文会发送到你在 `.env` / 环境变量中配置的 LLM API。
 
 ---
@@ -141,7 +144,7 @@ refs/sample_02.wav
 ## 开发与测试
 
 - 角色人设位于 [system_prompt.md](system_prompt.md)，修改后重启即可生效；立绘配置位于 [visual.yaml](visual.yaml) 与 [visual_rules.json](visual_rules.json)。
-- 运行全部单元测试（使用模拟响应与离屏 Qt，无需 API 密钥或 GPU）：
+- 运行全部 10 项单元测试（涵盖环境配置覆盖、参考音频清单解析与异常清单回退、双立绘切换与偏好持久化、中/日显示切换与流式对话、预热期间关闭窗口及角色卡上下文；使用模拟响应与离屏 Qt，无需 API 密钥或 GPU）：
 
 ```powershell
 .\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -v
@@ -153,4 +156,4 @@ refs/sample_02.wav
 
 - 对话与桌面覆盖层底座来自 [Spica](https://github.com/KASA2AI/Spica-Chatbot_Release)（按 [Spica 源码许可证](https://github.com/KASA2AI/Spica-Chatbot_Release/blob/6e67342e402b0641b6d30f2a76290ab985738546/LICENSE) 独立安装与使用）。
 - 日语零样本语音能力依赖 [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)、[Irodori-TTS v4.1 Small](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small) 与 [Semantic DACVAE](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim)。
-- 本项目为非官方同人开源项目；橘落叶角色设定及原画素材版权归各自权利人所有，请在合法合规前提下使用。
+- 本项目为非官方同人开源项目；橘落叶角色设定、原画立绘及内置语音参考素材版权归各自权利人所有，仅供学习研究与个人同人交流，请在合法合规与尊重原作者权益的前提下使用，严禁用于商业用途或未获授权的侵权场景。

@@ -36,9 +36,9 @@ def _report_startup_error(message: str) -> None:
 
 import httpx
 from openai import OpenAI
-from PySide6.QtCore import QThread, QTimer, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QApplication, QComboBox
+from PySide6.QtWidgets import QApplication, QComboBox, QFormLayout, QLabel, QPlainTextEdit, QToolButton
 
 try:
     import ochiba
@@ -114,6 +114,17 @@ class OchibaVisualService(VisualDiffService):
         return str(path.resolve())
 
 
+class _OchibaChatStreamController(ChatStreamController):
+    def __init__(self, *, on_reply_segment, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._on_reply_segment = on_reply_segment
+
+    def _play_chunk_audio(self, unit) -> None:
+        if unit.display_text:
+            self._on_reply_segment(unit.display_text)
+        super()._play_chunk_audio(unit)
+
+
 class _OchibaWarmupWorker(QThread):
     status_changed = Signal(str)
     finished_ok = Signal(str)
@@ -175,6 +186,7 @@ class OchibaOverlayWindow(OverlayWindow):
         self._loading_prefs = False
         self._settings_customized = False
         self._client = None
+        self.tts_adapter = None
         self._sent_message = False
         self._closing = False
         super().__init__()
@@ -220,7 +232,7 @@ class OchibaOverlayWindow(OverlayWindow):
         if self.agent is None:
             self.chat_stream_controller = None
             return
-        self.chat_stream_controller = ChatStreamController(
+        self.chat_stream_controller = _OchibaChatStreamController(
             parent=self,
             agent=self.agent,
             conversation_id_provider=lambda: self.conversation_id,
@@ -232,16 +244,19 @@ class OchibaOverlayWindow(OverlayWindow):
             on_chat_done=self._handle_chat_stream_done,
             on_error=self._handle_chat_error,
             apply_visual=self._apply_visual,
-            on_reply_segment=lambda text: self.dialogue.append_message(ochiba.CHARACTER_NAME, text),
+            on_reply_segment=lambda text: self._append_message(ochiba.CHARACTER_NAME, text),
         )
         self.interaction_controller.set_chat_stream_controller(self.chat_stream_controller)
 
     def send_message(self) -> None:
         if self._closing or self.chat_stream_controller is None:
             return
-        if self.input_panel.input.text().strip():
+        message = self.input_panel.input.text().strip()
+        if message:
             self._sent_message = True
             self.agent.config.character.dialog_display_language = self.dialog_display_language
+            if not self._spica_has_transcript:
+                self._append_message("你", message)
         super().send_message()
 
     def _show_warmup_status(self, message: str) -> None:
@@ -279,7 +294,8 @@ class OchibaOverlayWindow(OverlayWindow):
         self.setWindowTitle(ochiba.CHARACTER_NAME)
         self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.dialogue.speaker_label.setText(ochiba.CHARACTER_NAME)
-        self.dialogue.transcript.setPlaceholderText("发送的消息和橘落叶的回复会显示在这里。")
+        self._configure_transcript()
+        self.transcript.setPlaceholderText("发送的消息和橘落叶的回复会显示在这里。")
         self.input_panel.input.setPlaceholderText("和落叶聊聊…")
         self.input_panel.stop_button.setToolTip("停止落叶说话")
         self.window_controls.settings_button.setText("⚙︎")
@@ -287,6 +303,43 @@ class OchibaOverlayWindow(OverlayWindow):
         self.input_panel.screenshot_button.hide()
         self.input_panel.voice_button.hide()
         self._layout_overlay()
+
+    def _configure_transcript(self) -> None:
+        self._spica_has_transcript = hasattr(self.dialogue, "transcript")
+        if self._spica_has_transcript:
+            self.reply_preview = self.dialogue.preview
+            self.transcript = self.dialogue.transcript
+            self.history_button = self.dialogue.expand_button
+            return
+
+        self.reply_preview = self.dialogue.text_label
+        self.reply_preview.setTextFormat(Qt.TextFormat.PlainText)
+        self.transcript = QPlainTextEdit(self.dialogue)
+        self.transcript.setReadOnly(True)
+        self.transcript.setMaximumBlockCount(160)
+        self.transcript.hide()
+
+        self.history_button = QToolButton(self.dialogue)
+        self.history_button.setCheckable(True)
+        self.history_button.setText("…")
+        self.history_button.setAccessibleName("对话记录")
+        self.history_button.setToolTip("展开或收起对话记录")
+        self.history_button.toggled.connect(self.transcript.setVisible)
+        self.history_button.toggled.connect(self.reply_preview.setHidden)
+
+        layout = self.dialogue.layout()
+        layout.insertWidget(1, self.history_button, 0, Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(self.transcript, 1)
+
+    def _append_message(self, speaker: str, text: str) -> None:
+        if self._spica_has_transcript:
+            self.dialogue.append_message(speaker, text)
+            return
+        scroll = self.transcript.verticalScrollBar()
+        position = scroll.value()
+        follow = position >= scroll.maximum() - 1
+        self.transcript.appendPlainText(f"{speaker}：{text}")
+        scroll.setValue(scroll.maximum() if follow else position)
 
     def _apply_ochiba_widget_theme(self) -> None:
         # Widgets re-write inline stylesheets inside apply_scale(), so swap Spica's cyan accents here.
@@ -401,9 +454,12 @@ class OchibaOverlayWindow(OverlayWindow):
         super().open_settings_panel()
         if self.settings_panel is not None and not self._settings_customized:
             self._settings_customized = True
-            self.settings_panel.title.setText("橘落叶 · 设置")
+            self.settings_panel.findChild(QLabel, "settingsTitle").setText("橘落叶 · 设置")
             self.settings_panel.name_input.setPlaceholderText(ochiba.INTERLOCUTOR_NAME)
-            dialogue_form = self.settings_panel.name_input.parentWidget().layout()
+            dialogue_form = next(
+                form for form in self.settings_panel.findChildren(QFormLayout)
+                if form.getWidgetPosition(self.settings_panel.name_input)[0] >= 0
+            )
             language_box = QComboBox(self.settings_panel)
             language_box.setObjectName("replyLanguageBox")
             language_box.addItem("中文", "zh")
@@ -413,11 +469,12 @@ class OchibaOverlayWindow(OverlayWindow):
                 lambda index: self.set_dialog_display_language(language_box.itemData(index))
             )
             dialogue_form.insertRow(1, "回复文字", language_box)
-            buttons = list(self.settings_panel._sections.keys())
+            sections = getattr(self.settings_panel, "_sections", {})
+            buttons = list(sections)
             if buttons:
                 # Hide Spica's runtime-mode tab (game companion / STT / TTS switches).
                 buttons[0].hide()
-                self.settings_panel._sections[buttons[0]].hide()
+                sections[buttons[0]].hide()
                 if len(buttons) > 1:
                     buttons[-1].setChecked(True)
             self.settings_panel.apply_scale(self.ui_scale)
