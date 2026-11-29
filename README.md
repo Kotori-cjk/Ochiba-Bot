@@ -2,7 +2,7 @@
 
 ![橘落叶](assets/ochiba_banner.jpg)
 
-来自《星辰恋曲的白色永恒》的 **橘落叶（Tachibana Ochiba）** Windows 桌面透明伴侣。复用 [Spica](https://github.com/KASA2AI/Spica-Chatbot_Release) 的桌面渲染与对话引擎，支持流式聊天、中文/日文显示切换、**制服 / 振袖** 双立绘换装、本地长短期记忆，以及可选的日语原声语音合成（[Irodori-TTS](https://github.com/Aratako/Irodori-TTS)）。
+来自《星辰恋曲的白色永恒》的 **橘落叶（Tachibana Ochiba）** Windows 桌面透明伴侣。复用 [Spica](https://github.com/KASA2AI/Spica-Chatbot_Release) 的桌面渲染与对话引擎，支持流式聊天、中文/日文显示切换、服装与立绘朝向切换、本地长短期记忆，以及可选的日语原声语音合成（[Irodori-TTS](https://github.com/Aratako/Irodori-TTS)）。
 
 ---
 
@@ -33,7 +33,7 @@ cd Ochiba-Bot
 ## 日常使用与功能说明
 
 - **移动与缩放**：按住人物立绘或对话框任意区域拖拽移动窗口；拖动右下角缩放柄调整窗口大小。
-- **双立绘换装**：在右上角 `⚙︎` 的「服装」设置中切换 **制服** 或 **振袖**，程序会自动记住偏好。
+- 在右上角 `⚙︎` 的「外观与缩放」里可选制服、振袖、睡衣、围巾便服或无围巾便服。「立绘朝向」可在正面和侧面之间即时切换，两项偏好都会保存。振袖的正面沿用原来的近正面站姿。
 - **中文 / 日文显示切换**：在右上角 `⚙︎` 的「回复文字」设置中切换 **中文** 或 **日文**。默认显示日文，设置从下一条回复起生效，语音始终使用日语。
 - **对话历史与打断**：点击对话框右侧折叠按钮（`…`）展开或收起完整聊天记录；落叶发言期间点击「停止」可随时打断输出与语音。
 - **纯文字模式 / 命令行模式**：
@@ -144,7 +144,7 @@ refs/sample_02.wav
 ## 开发与测试
 
 - 角色人设位于 [system_prompt.md](system_prompt.md)，修改后重启即可生效；立绘配置位于 [visual.yaml](visual.yaml) 与 [visual_rules.json](visual_rules.json)。
-- 运行全部 10 项单元测试（涵盖环境配置覆盖、参考音频清单解析与异常清单回退、双立绘切换与偏好持久化、中/日显示切换与流式对话、预热期间关闭窗口及角色卡上下文；使用模拟响应与离屏 Qt，无需 API 密钥或 GPU）：
+- 以下命令运行全部 10 项单元测试，覆盖环境配置、参考音频清单及回退、服装与朝向偏好、中/日显示与流式对话、预热期间关闭窗口和角色卡上下文。测试使用模拟响应与离屏 Qt，无需 API 密钥或 GPU。
 
 ```powershell
 .\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -v
@@ -156,4 +156,5 @@ refs/sample_02.wav
 
 - 对话与桌面覆盖层底座来自 [Spica](https://github.com/KASA2AI/Spica-Chatbot_Release)（按 [Spica 源码许可证](https://github.com/KASA2AI/Spica-Chatbot_Release/blob/6e67342e402b0641b6d30f2a76290ab985738546/LICENSE) 独立安装与使用）。
 - 日语零样本语音能力依赖 [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)、[Irodori-TTS v4.1 Small](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small) 与 [Semantic DACVAE](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim)。
+- 制服、睡衣和便服的正面与侧面取自 [FAVORITE 官方 PC 试玩版](https://www.favo-soft.jp/soft/product/WhiteEternity/down.html#prologue_trial) 的 `graph_bs.bin`。振袖侧面来自 [社区解包展示](https://www.bilibili.com/opus/1138143333923684356)。
 - 本项目为非官方同人开源项目；橘落叶角色设定、原画立绘及内置语音参考素材版权归各自权利人所有，仅供学习研究与个人同人交流，请在合法合规与尊重原作者权益的前提下使用，严禁用于商业用途或未获授权的侵权场景。

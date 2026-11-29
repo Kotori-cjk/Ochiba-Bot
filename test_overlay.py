@@ -45,16 +45,18 @@ class OchibaOverlayTests(unittest.TestCase):
         self.addCleanup(window.close)
         return window, prefs
 
-    def test_visual_service_discovers_uniform_and_furisode(self):
+    def test_visual_service_discovers_costumes_with_both_views(self):
         visual = OchibaVisualService(ochiba.ROOT / "visual.yaml")
         costumes = visual.list_costume_sets()
-        self.assertEqual(costumes, ["制服", "振袖"])
+        self.assertCountEqual(costumes, ["制服", "振袖", "睡衣", "便服（围巾）", "便服（无围巾）"])
         for costume in costumes:
-            img = visual.resolve_expression_image(costume, "normal", "000")
-            self.assertIsNotNone(img)
-            self.assertTrue(img.exists())
-            rel = visual.project_relative_path(img)
-            self.assertEqual(Path(rel), img.resolve())
+            with self.subTest(costume=costume):
+                img = visual.resolve_expression_image(costume, "normal", "000")
+                self.assertIsNotNone(img)
+                self.assertTrue(img.is_file())
+                self.assertTrue((img.parent.parent / "侧面" / img.name).is_file())
+                rel = visual.project_relative_path(img)
+                self.assertEqual(Path(rel), img.resolve())
 
     def test_overlay_renders_portraits_costume_switch_and_clean_controls(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,7 +65,6 @@ class OchibaOverlayTests(unittest.TestCase):
             self.assertEqual(window.dialogue.speaker_label.text(), "橘落叶")
             self.assertEqual(window.input_panel.input.placeholderText(), "和落叶聊聊…")
             self.assertEqual(window.input_panel.stop_button.toolTip(), "停止落叶说话")
-            self.assertEqual(window.available_costumes, ["制服", "振袖"])
             self.assertEqual(window.selected_costume, "制服")
             self.assertIsNotNone(window.current_pixmap)
             self.assertFalse(window.current_pixmap.isNull())
@@ -91,20 +92,34 @@ class OchibaOverlayTests(unittest.TestCase):
             self.assertFalse(window.transcript.isVisible())
             self.assertEqual(
                 [panel.costume_box.itemText(i) for i in range(panel.costume_box.count())],
-                ["制服", "振袖"],
+                window.available_costumes,
             )
 
-            # Switch costume live and verify persistence.
+            # Switching one setting preserves the other and loads the corresponding portrait.
+            view_box = panel.findChild(QComboBox, "portraitViewBox")
+            self.assertTrue(view_box.isVisible())
+            self.assertEqual(view_box.currentText(), "正面")
             first_key = window.current_pixmap_cache_key
-            panel.costume_box.setCurrentText("振袖")
-            self.app.processEvents()
-            self.assertEqual(window.selected_costume, "振袖")
+            view_box.setCurrentText("侧面")
             self.assertNotEqual(window.current_pixmap_cache_key, first_key)
-            self.assertIn('"selected_costume": "振袖"', prefs.read_text(encoding="utf-8"))
+            self.assertEqual(Path(window.current_pixmap_cache_key).parent.name, "侧面")
+            panel.costume_box.setCurrentText("便服（无围巾）")
+            self.app.processEvents()
+            portrait = Path(window.current_pixmap_cache_key)
+            self.assertEqual(portrait.parent.parent.name, "便服（无围巾）")
+            self.assertEqual(portrait.parent.name, "侧面")
+            saved = json.loads(prefs.read_text(encoding="utf-8"))
+            self.assertEqual(saved["selected_costume"], "便服（无围巾）")
+            self.assertEqual(saved["portrait_view"], "side")
 
-            # Reopen in a second window to verify costume preference restoration.
+            # Both settings reload together, and the front view remains available.
             window2, _ = self._make_window(Path(tmp), text_only=True, api_key="test-key")
-            self.assertEqual(window2.selected_costume, "振袖")
+            self.assertEqual(window2.current_pixmap_cache_key, str(portrait))
+            window2.open_settings_panel()
+            restored_box = window2.settings_panel.findChild(QComboBox, "portraitViewBox")
+            self.assertEqual(restored_box.currentText(), "侧面")
+            restored_box.setCurrentText("正面")
+            self.assertEqual(Path(window2.current_pixmap_cache_key).parent, portrait.parent.parent / "普通动作")
 
     def test_send_button_streams_reply_with_renamed_interlocutor_and_selected_costume(self):
         config, _ = ochiba.load_config()
@@ -131,6 +146,7 @@ class OchibaOverlayTests(unittest.TestCase):
             window, _ = self._make_window(self.local, api_key="fake-key")
             window.set_interlocutor_name("陸くん")
             window.set_costume("振袖")
+            window.set_portrait_view("side")
             window.input_panel.input.setText("ただいま")
             window.input_panel.send_button.click()
             worker = window.chat_stream_controller.chat_worker
@@ -161,6 +177,7 @@ class OchibaOverlayTests(unittest.TestCase):
             visual = events["unit_visual_ready"]
             self.assertEqual(visual["visual"]["costume"], "振袖")
             self.assertTrue(Path(visual["cue"]["image_path"]).exists())
+            self.assertEqual(Path(window.current_pixmap_cache_key).parent.name, "侧面")
 
     def test_close_waits_for_warmup_without_blocking_the_window(self):
         started = Event()

@@ -183,6 +183,7 @@ class OchibaOverlayWindow(OverlayWindow):
         self._visual_config_path = Path(visual_config_path)
         self._prefs: dict[str, Any] = _load_prefs(self._prefs_path)
         self.dialog_display_language = "zh" if self._prefs.get("dialog_display_language") == "zh" else "ja"
+        self.portrait_view = "side" if self._prefs.get("portrait_view") == "side" else "front"
         self._loading_prefs = False
         self._settings_customized = False
         self._client = None
@@ -426,6 +427,21 @@ class OchibaOverlayWindow(OverlayWindow):
         if (costume or "").strip():
             self._persist_pref("selected_costume", costume.strip())
 
+    def set_character_image(self, path: str | Path | None) -> None:
+        if path and self.portrait_view == "side":
+            front = Path(path)
+            side = front.parent.parent / "侧面" / front.name
+            if front.parent.name == "普通动作" and side.is_file():
+                path = side
+        super().set_character_image(path)
+
+    def set_portrait_view(self, view: str) -> None:
+        if view not in ("front", "side") or view == self.portrait_view:
+            return
+        self.portrait_view = view
+        self._set_default_character_for_costume(self.selected_costume)
+        self._persist_pref("portrait_view", view)
+
     def set_character_scale(self, scale: float) -> None:
         super().set_character_scale(scale)
         self._persist_pref("character_scale", self.character_scale)
@@ -469,6 +485,18 @@ class OchibaOverlayWindow(OverlayWindow):
                 lambda index: self.set_dialog_display_language(language_box.itemData(index))
             )
             dialogue_form.insertRow(1, "回复文字", language_box)
+            costume_box = self.settings_panel.costume_box
+            appearance_form = next(
+                form for form in self.settings_panel.findChildren(QFormLayout)
+                if form.getWidgetPosition(costume_box)[0] >= 0
+            )
+            view_box = QComboBox(self.settings_panel)
+            view_box.setObjectName("portraitViewBox")
+            view_box.addItem("正面", "front")
+            view_box.addItem("侧面", "side")
+            view_box.setCurrentIndex(view_box.findData(self.portrait_view))
+            view_box.currentIndexChanged.connect(lambda index: self.set_portrait_view(view_box.itemData(index)))
+            appearance_form.insertRow(appearance_form.getWidgetPosition(costume_box)[0] + 1, "立绘朝向", view_box)
             sections = getattr(self.settings_panel, "_sections", {})
             buttons = list(sections)
             if buttons:

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "description": "橘落叶桌面伴侣立绘差分规则：支持制服 / 振袖切换与默认待机立绘。",
+  "description": "橘落叶桌面伴侣各套服装的默认待机立绘。",
   "base_path": ".",
   "filename_pattern": "ochiba_face001_{id}.png",
   "output_path_template": "./{hand_pose.folder}/ochiba_face001_{id}.png",
