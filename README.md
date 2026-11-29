@@ -1,10 +1,54 @@
-# Ochiba Bot
+# Ochiba Bot（橘落叶）
 
-橘落叶桌面对话助手，灵感来自《星辰恋曲的白色永恒》。支持流式聊天、中日文回复切换、本地对话记忆，以及可选的日语语音。项目面向 Windows。
+![橘落叶](assets/ochiba_banner.jpg)
 
-## 快速开始
+来自《星辰恋曲的白色永恒》的 **橘落叶（Tachibana Ochiba）** Windows 桌面透明伴侣。复用 [Spica](https://github.com/KASA2AI/Spica-Chatbot_Release) 的桌面渲染与对话引擎，支持流式聊天、中文/日文显示切换、**制服 / 振袖** 双立绘换装、本地长短期记忆，以及可选的日语原声语音合成（[Irodori-TTS](https://github.com/Aratako/Irodori-TTS)）。
 
-准备 Git、64 位 Python 3.11 及支持流式 Chat Completions 的 API。以下 PowerShell 命令将两个仓库克隆到同一目录下。
+---
+
+## 一键部署（推荐）
+
+提前安装 **Git for Windows** 与 **64 位 Python 3.11**（安装时勾选 `Add Python to PATH`），然后执行：
+
+```powershell
+git clone https://github.com/Kotori-cjk/Ochiba-Bot.git
+cd Ochiba-Bot
+.\setup.bat
+```
+
+或在下载解压仓库后直接 **双击 `setup.bat`**。脚本会自动完成：
+1. 自动克隆并检出兼容版本的 `Spica` 运行时到同级目录 `..\Spica`；
+2. 创建独立虚拟环境 `.venv`，仅安装 [requirements.txt](requirements.txt) 所需的轻量依赖（7 个基础包，无需安装 PyAudio / Faster-Whisper / OCR 等重型组件）；
+3. 生成 `.env` 并引导配置模型 API（支持 OpenAI、DeepSeek 及兼容接口）；
+4. 可选提示是否继续部署日语语音引擎（或随时执行 `.\setup.bat --with-voice` 补充安装）。
+
+部署完成后，直接双击 **`start_ochiba_ui.bat`** 启动桌面伴侣窗口（首次未配置语音时自动以纯文字模式运行）：
+
+```powershell
+.\start_ochiba_ui.bat
+```
+
+---
+
+## 日常使用与功能说明
+
+- **移动与缩放**：按住人物立绘或对话框任意区域拖拽移动窗口；拖动右下角缩放柄调整窗口大小。
+- **双立绘换装**：点击右上角 `⚙︎ → 外观与缩放 → 服装`，可在 **制服** 与 **振袖** 之间实时切换并自动记住偏好。
+- **中文 / 日文显示切换**：在 `⚙︎ → 对话与声音 → 回复文字` 切换 **中文** 或 **日文**（默认日文；语音始终使用自然日语朗读，更改从下一条回复起生效）。
+- **对话历史与打断**：点击对话框右侧折叠按钮展开完整聊天记录；落叶发言期间点击「停止」可随时打断输出与语音。
+- **纯文字模式 / 命令行模式**：
+
+```powershell
+.\start_ochiba_ui.bat --no-voice
+.\start_ochiba.bat --text-only
+.\start_ochiba.bat --text-only --text "おはよう。今日は何をしようか？"
+```
+
+---
+
+## 手动部署与 API 配置
+
+如果你希望手动控制每一步，或已有现成环境：
 
 ```powershell
 git clone https://github.com/Kotori-cjk/Ochiba-Bot.git
@@ -12,28 +56,42 @@ git clone https://github.com/KASA2AI/Spica-Chatbot_Release.git Spica
 git -C Spica checkout 6e67342e402b0641b6d30f2a76290ab985738546
 cd Ochiba-Bot
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r ..\Spica\requirements-windows-base.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-在 `.env` 中填写 `OPENAI_API_KEY` 和 `MODEL`。使用 OpenAI 兼容服务时，再设置 `OPENAI_BASE_URL`。环境变量优先于 `.env`。已有 Spica 安装时，可通过 `OCHIBA_SPICA_ROOT` 指向其源码目录，通过 `OCHIBA_PYTHON_DIR` 指向已有环境中 `python.exe` 所在目录。
+编辑 `.env`（系统环境变量优先级高于 `.env`）：
 
-```powershell
-.\start_ochiba_ui.bat --no-voice
+```ini
+# 示例 A：OpenAI 官方
+OPENAI_API_KEY=sk-...
+OPENAI_BASE_URL=
+MODEL=gpt-4.1-mini
+
+# 示例 B：DeepSeek（或任意 OpenAI 兼容端点）
+# OPENAI_API_KEY=sk-...
+# OPENAI_BASE_URL=https://api.deepseek.com
+# MODEL=deepseek-chat
 ```
 
-在「设置 → 对话与声音 → 回复文字」选择中文或日文，默认为日文。更改从下一条回复生效，重启后保留。语音始终朗读日语。外观设置可切换制服和振袖。
+已有外部 Spica 或 Python 环境时，也可通过环境变量指定位置：
+- `OCHIBA_SPICA_ROOT`：指向已有 Spica 源码根目录
+- `OCHIBA_PYTHON_DIR`：指向已有环境中 `python.exe` / `pythonw.exe` 所在目录
+- `OCHIBA_TTS_ROOT`：指向已有语音目录（默认同级 `..\tts`）
 
-也可以用命令行聊天，输入 `/exit` 退出。
+---
+
+## 可选：日语语音（Irodori-TTS）
+
+需要支持 CUDA 12.8 的 NVIDIA 显卡与 [uv](https://docs.astral.sh/uv/)（若模型下载受限，可先设置 `$env:HF_ENDPOINT = "https://hf-mirror.com"`）。
+
+### 自动安装语音环境
 
 ```powershell
-.\start_ochiba.bat --text-only
-.\start_ochiba.bat --text-only --text "おはよう。今日は何をしようか？"
+.\setup.bat --with-voice
 ```
 
-## 日语语音
-
-语音功能使用独立的 Irodori-TTS 环境。以下命令从上一步的 `Ochiba-Bot` 目录开始，需准备支持 CUDA 12.8 的 NVIDIA 环境和 [uv](https://docs.astral.sh/uv/)。
+### 手动安装参考
 
 ```powershell
 New-Item -ItemType Directory ..\tts -Force | Out-Null
@@ -49,25 +107,50 @@ $env:HF_HUB_CACHE = Join-Path (Get-Location) "models\.hf-cache\hub"
 Pop-Location
 ```
 
-将已获配音者明确同意的日语参考 WAV 放在 `tts/voices/tachibana_ochiba/`。在同目录创建 UTF-8 的 `references.tsv`，首行为 `wav`，之后每行填写一个 WAV 文件的相对路径。仓库提供语音接口，参考录音由使用者自行准备。语音依赖缺失时，应用自动使用文字模式。已有语音环境时，可将 `OCHIBA_TTS_ROOT` 指向对应的 `tts` 目录。
+### 准备参考音频清单
+
+将**已获配音者明确同意**的日语参考 `.wav` 放入 `..\tts\voices\tachibana_ochiba\`，并在同目录编辑 UTF-8 编码的 `references.tsv`（制表符分隔，包含 `wav` 表头列与参考音频相对路径）：
+
+```tsv
+wav
+refs/sample_01.wav
+refs/sample_02.wav
+```
+
+> 仓库仅提供本地推理接口，不包含任何参考音频文件。当参考音频或模型未就绪时，程序会自动以纯文字模式启动，不影响对话与立绘功能。
+
+启动语音模式或测试语音合成：
 
 ```powershell
 .\start_ochiba_ui.bat
 .\start_ochiba.bat --text "今日もお疲れさま。" --no-play
 ```
 
-`--no-warmup` 将语音模型的加载延迟到第一条回复。`--no-play` 在命令行生成 WAV 并打印路径。聊天记录、偏好、输出音频和日志保存在本地 `.local/`。文字请求和近期对话上下文会发送到配置的 API。
+- `--no-warmup`：延迟到第一条回复时再加载 TTS 模型
+- `--no-play`：命令行生成 WAV 并输出音频文件路径
 
-## 开发
+---
 
-修改 [角色卡](system_prompt.md) 后重启即可生效。在已创建的环境中运行测试。测试使用模拟的模型响应，不需要 API 密钥或 GPU。
+## 本地数据与隐私说明
+
+- 所有对话记忆数据库、窗口偏好、生成音频与启动日志均保存在本地 `.local/` 目录（已被 `.gitignore` 忽略）。
+- 对话时，你输入的文本及近期上下文会发送到你在 `.env` / 环境变量中配置的 LLM API。
+
+---
+
+## 开发与测试
+
+- 角色人设位于 [system_prompt.md](system_prompt.md)，修改后重启即可生效；立绘配置位于 [visual.yaml](visual.yaml) 与 [visual_rules.json](visual_rules.json)。
+- 运行全部单元测试（使用模拟响应与离屏 Qt，无需 API 密钥或 GPU）：
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -v
+.\.venv\Scripts\python.exe -B -X utf8 -m unittest discover -v
 ```
 
-## 致谢与素材
+---
 
-聊天运行时来自 [Spica](https://github.com/KASA2AI/Spica-Chatbot_Release)，按 [Spica 源码许可证](https://github.com/KASA2AI/Spica-Chatbot_Release/blob/6e67342e402b0641b6d30f2a76290ab985738546/LICENSE) 单独安装和使用。语音依赖 [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)、[v4.1 Small](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small) 和 [Semantic DACVAE](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim)。
+## 致谢与声明
 
-这是非官方同人项目。橘落叶、原作设定和立绘的权利归各自权利人所有。
+- 对话与桌面覆盖层底座来自 [Spica](https://github.com/KASA2AI/Spica-Chatbot_Release)（按 [Spica 源码许可证](https://github.com/KASA2AI/Spica-Chatbot_Release/blob/6e67342e402b0641b6d30f2a76290ab985738546/LICENSE) 独立安装与使用）。
+- 日语零样本语音能力依赖 [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)、[Irodori-TTS v4.1 Small](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small) 与 [Semantic DACVAE](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim)。
+- 本项目为非官方同人开源项目；橘落叶角色设定及原画素材版权归各自权利人所有，请在合法合规前提下使用。

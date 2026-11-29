@@ -29,9 +29,33 @@ class IrodoriVoice:
         self.lock = threading.Lock()
 
     @staticmethod
+    def load_references(tts_root):
+        manifest = tts_root / REFERENCE_LIST
+        if not manifest.is_file():
+            return []
+        references = []
+        with manifest.open(encoding="utf-8-sig", newline="") as stream:
+            for row in csv.DictReader(stream, delimiter="\t"):
+                wav_rel = (row.get("wav") or "").strip()
+                if wav_rel:
+                    references.append(manifest.parent / wav_rel)
+        return references
+
+    @staticmethod
     def missing_files(tts_root):
-        return [tts_root / path for path in (WORKER_PYTHON, MODEL_PATH, CODEC_PATH, REFERENCE_LIST)
-                if not (tts_root / path).is_file()]
+        missing = [
+            tts_root / path
+            for path in (WORKER_PYTHON, MODEL_PATH, CODEC_PATH, REFERENCE_LIST)
+            if not (tts_root / path).is_file()
+        ]
+        manifest = tts_root / REFERENCE_LIST
+        if manifest.is_file():
+            references = IrodoriVoice.load_references(tts_root)
+            if not references:
+                missing.append(manifest)
+            else:
+                missing.extend(path for path in references if not path.is_file())
+        return missing
 
     def synthesize(self, request):
         from agent_tools.tts.schemas import TTSResult
@@ -101,8 +125,9 @@ def worker(tts_root):
     with redirect_stdout(sys.stderr):
         from irodori_tts.inference_runtime import InferenceRuntime, RuntimeKey, SamplingRequest, save_wav
 
-        with manifest.open(encoding="utf-8-sig", newline="") as stream:
-            references = [str(manifest.parent / row["wav"]) for row in csv.DictReader(stream, delimiter="\t")]
+        references = [str(path) for path in IrodoriVoice.load_references(tts_root)]
+        if not references:
+            raise FileNotFoundError(f"参考音频清单为空：{manifest}")
     key = RuntimeKey(
         checkpoint=str(tts_root / MODEL_PATH),
         codec_repo=str(tts_root / CODEC_PATH),

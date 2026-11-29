@@ -1,16 +1,38 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
+import os
 import sys
+import traceback
 from pathlib import Path
 from typing import Any
 
-if __name__ == "__main__" and sys.stderr is None:
-    log_dir = Path(__file__).resolve().parent / ".local"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    sys.stderr = (log_dir / "overlay.log").open("a", encoding="utf-8", buffering=1)
+_GUI_DETACHED = __name__ == "__main__" and sys.stderr is None
+_LOG_PATH = Path(__file__).resolve().parent / ".local" / "overlay.log"
+if _GUI_DETACHED:
+    _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    sys.stderr = _LOG_PATH.open("a", encoding="utf-8", buffering=1)
     sys.stdout = sys.stderr
+
+
+def _report_startup_error(message: str) -> None:
+    try:
+        _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with _LOG_PATH.open("a", encoding="utf-8") as log:
+            log.write(message.rstrip() + "\n")
+    except OSError:
+        pass
+    if os.name == "nt" and _GUI_DETACHED:
+        try:
+            ctypes.windll.user32.MessageBoxW(None, message, "橘落叶 启动失败", 0x10)
+            return
+        except Exception:
+            pass
+    if sys.stderr is not None:
+        print(message, file=sys.stderr)
+
 
 import httpx
 from openai import OpenAI
@@ -18,7 +40,11 @@ from PySide6.QtCore import QThread, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QComboBox
 
-import ochiba
+try:
+    import ochiba
+except BaseException as exc:
+    _report_startup_error(f"{exc}\n\n请先运行 setup.bat 完成部署（详情见 {_LOG_PATH}）。")
+    raise SystemExit(1) from exc
 
 if str(ochiba.SPICA_ROOT) not in sys.path:
     sys.path.insert(0, str(ochiba.SPICA_ROOT))
@@ -429,12 +455,19 @@ def main() -> None:
     parser.add_argument("--no-warmup", action="store_true", help="不在启动时预热 TTS")
     args = parser.parse_args()
 
-    ochiba.LOCAL.mkdir(parents=True, exist_ok=True)
-    app = QApplication.instance() or QApplication(sys.argv)
-    text_only = args.no_voice or bool(IrodoriVoice.missing_files(ochiba.TTS_ROOT))
-    window = OchibaOverlayWindow(text_only=text_only, warmup=not args.no_warmup)
-    window.show()
-    raise SystemExit(app.exec())
+    try:
+        ochiba.LOCAL.mkdir(parents=True, exist_ok=True)
+        app = QApplication.instance() or QApplication(sys.argv)
+        text_only = args.no_voice or bool(IrodoriVoice.missing_files(ochiba.TTS_ROOT))
+        window = OchibaOverlayWindow(text_only=text_only, warmup=not args.no_warmup)
+        window.show()
+        code = app.exec()
+    except SystemExit:
+        raise
+    except Exception:
+        _report_startup_error(f"启动橘落叶桌面窗口时发生异常：\n{traceback.format_exc()}")
+        raise SystemExit(1)
+    raise SystemExit(code)
 
 
 if __name__ == "__main__":

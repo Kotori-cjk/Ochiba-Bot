@@ -13,6 +13,7 @@ from openai import OpenAI
 from agent_tools.tts.adapters.text_only import TextOnlyTTSAdapter
 from spica.config.schema import AppConfig, CharacterConfig
 from spica.core.events import DoneEvent, ErrorEvent
+from voice import IrodoriVoice
 
 
 class PromptTest(unittest.TestCase):
@@ -31,6 +32,52 @@ class PromptTest(unittest.TestCase):
         self.assertEqual(config.llm.base_url, "https://example.invalid/v1")
         self.assertEqual(config.llm.model, "test-model")
         self.assertEqual(api_key, "test-key")
+
+    def test_blank_base_url_in_ochiba_env_clears_spica_app_yaml_url(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            spica_dir = root / "Spica"
+            (spica_dir / "data" / "config").mkdir(parents=True)
+            (spica_dir / "data" / "config" / "app.yaml").write_text(
+                "llm:\n  base_url: https://other-provider.invalid/v1\n  model: fallback-model\n",
+                encoding="utf-8",
+            )
+            (root / ".env").write_text(
+                "OPENAI_API_KEY=test-key\nOPENAI_BASE_URL=\nMODEL=gpt-4.1-mini\n",
+                encoding="utf-8",
+            )
+            with patch.object(ochiba, "ROOT", root), patch.object(
+                ochiba, "SPICA_ROOT", spica_dir
+            ), patch.dict(os.environ, clear=True):
+                config, api_key = ochiba.load_config()
+
+        self.assertIsNone(config.llm.base_url)
+        self.assertEqual(config.llm.model, "gpt-4.1-mini")
+        self.assertEqual(api_key, "test-key")
+
+    def test_irodori_missing_files_validates_references_tsv_rows(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tts = Path(directory)
+            for rel in (
+                Path("Irodori-TTS/.venv/Scripts/python.exe"),
+                Path("models/Irodori-TTS-v4.1-Small/model.safetensors"),
+                Path("models/Semantic-DACVAE-Japanese-32dim/weights.pth"),
+            ):
+                p = tts / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b"")
+
+            ref_list = tts / "voices" / "tachibana_ochiba" / "references.tsv"
+            ref_list.parent.mkdir(parents=True, exist_ok=True)
+            ref_list.write_text("wav\n", encoding="utf-8")
+            self.assertEqual(IrodoriVoice.missing_files(tts), [ref_list])
+
+            wav = ref_list.parent / "sample.wav"
+            ref_list.write_text("wav\nsample.wav\n", encoding="utf-8")
+            self.assertEqual(IrodoriVoice.missing_files(tts), [wav])
+
+            wav.write_bytes(b"RIFF")
+            self.assertEqual(IrodoriVoice.missing_files(tts), [])
 
     def test_role_card_and_recent_context_reach_the_chat_model(self):
         prompts = []

@@ -20,6 +20,7 @@ sys.path.insert(0, str(SPICA_ROOT))
 
 import httpx
 import yaml
+from dotenv import dotenv_values
 from openai import OpenAI
 
 from agent_tools.tts.adapters.text_only import TextOnlyTTSAdapter
@@ -72,9 +73,14 @@ def load_config():
     if config_file.is_file():
         raw = yaml.safe_load(config_file.read_text(encoding="utf-8-sig")) or {}
     source = ConfigManager(config_file).resolve_snapshot(raw, loaded.environment_snapshot).to_app_config()
+    llm_config = source.llm
+    if env_file.is_file() and not loaded.environment_snapshot.get("OPENAI_BASE_URL"):
+        env_values = dotenv_values(env_file)
+        if "OPENAI_BASE_URL" in env_values and not (env_values.get("OPENAI_BASE_URL") or "").strip():
+            llm_config = llm_config.model_copy(update={"base_url": None})
     role_card_text = ROLE_CARD.read_text(encoding="utf-8-sig").strip()
     config = AppConfig(
-        llm=source.llm,
+        llm=llm_config,
         memory=source.memory,
         stream=source.stream,
         character=CharacterConfig(
